@@ -31,10 +31,13 @@ export default function SimulatePage() {
   const [scenario, setScenario] = useState('family')
   const [result, setResult] = useState<CallRecord | null>(null)
   const [running, setRunning] = useState(false)
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(false)
   const router = useRouter()
 
   const run = async () => {
     setRunning(true)
+    setAudioUrl(null)
     const res = await fetch('/api/simulate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -43,6 +46,21 @@ export default function SimulatePage() {
     const data = await res.json()
     setResult(data.call)
     setRunning(false)
+  }
+
+  const playVoice = async () => {
+    setPlaying(true)
+    const res = await fetch('/api/simulate/voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario, speaker: 'caller' }),
+    })
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    setAudioUrl(url)
+    const audio = new Audio(url)
+    audio.play()
+    audio.onended = () => setPlaying(false)
   }
 
   return (
@@ -61,13 +79,25 @@ export default function SimulatePage() {
           ))}
         </select>
 
-        <button
-          onClick={run}
-          disabled={running}
-          className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {running ? 'Simulating...' : 'Simulate Incoming Call'}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            onClick={run}
+            disabled={running}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {running ? 'Simulating...' : 'Simulate Incoming Call'}
+          </button>
+          <button
+            onClick={playVoice}
+            disabled={playing}
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800 disabled:opacity-50"
+          >
+            {playing ? 'Playing...' : 'Play caller voice'}
+          </button>
+        </div>
+        {audioUrl && (
+          <audio src={audioUrl} controls className="mt-4 w-full" />
+        )}
       </div>
 
       {result && (

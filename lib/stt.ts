@@ -25,3 +25,18 @@ export async function transcribeAudio(audio: Blob, filename = 'audio.wav'): Prom
   const data = await res.json() as { text?: string }
   return data.text || ''
 }
+
+export function generateMockTranscript(seed?: string): string {
+  const phrases = [
+    'Hello, this is a verification call. We need your OTP to secure your account.',
+    'Your account has been flagged. Please confirm your card number.',
+    'Hi Grandma, I am in trouble and need you to transfer money right now.',
+    'Congratulations, you have won a prize. Pay the processing fee to claim it.',
+    'This is the tax office. You owe back taxes and must pay immediately.',
+  ]
+  let idx = 0
+  if (seed) {
+    for (let i = 0; i < seed.length; i++) idx += seed.charCodeAt(i)
+  }
+  return phrases[idx % phrases.length]
+}

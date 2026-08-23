@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { Store, Contact, Settings, CallRecord } from './types'
+import { seedCalls } from './demo'
 
 const STORE_PATH = '/tmp/ai-call-assistant-store.json'
 
@@ -26,13 +27,17 @@ function loadStore(): Store {
   try {
     if (fs.existsSync(STORE_PATH)) {
       const raw = fs.readFileSync(STORE_PATH, 'utf8')
-      return JSON.parse(raw) as Store
+      const parsed = JSON.parse(raw) as Store
+      if (!parsed.calls || parsed.calls.length === 0) {
+        parsed.calls = seedCalls()
+      }
+      return parsed
     }
   } catch {
     // ignore read errors
   }
   return {
-    calls: [],
+    calls: seedCalls(),
     contacts: [...defaultContacts],
     settings: { ...defaultSettings },
   }

@@ -16,13 +16,16 @@ export async function POST(request: Request) {
     timestamp: body.timestamp,
   })
 
-  const forwarded = await forwardToHermes(call)
+  const hermes = await forwardToHermes(call)
 
   return Response.json({
     call_id: call.id,
     action: call.action,
     risk_score: call.riskScore,
     risk_level: call.riskLevel,
-    forwarded,
+    summary: call.summary,
+    message: call.message,
+    forwarded: hermes.ok,
+    hermes: hermes.hermes,
   })
 }

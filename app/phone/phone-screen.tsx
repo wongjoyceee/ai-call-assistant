@@ -12,6 +12,8 @@ interface HermesResponse {
   risk_level: string
   summary?: string
   message?: string
+  forwarded?: boolean
+  hermes?: { fraud_detected: boolean; confidence: number; reason: string }
 }
 
 export default function PhoneScreen() {
@@ -242,6 +244,16 @@ export default function PhoneScreen() {
             </div>
             {analysis.summary && (
               <p className="text-sm text-zinc-600 dark:text-zinc-300">{analysis.summary}</p>
+            )}
+            {analysis.forwarded && (
+              <div className="flex items-center justify-between rounded-lg bg-zinc-50 p-2 dark:bg-zinc-950">
+                <span className="text-sm text-zinc-500">Hermes fraud check</span>
+                <span className={`text-sm font-medium ${analysis.hermes?.fraud_detected ? 'text-red-600' : 'text-green-600'}`}>
+                  {analysis.hermes?.fraud_detected
+                    ? `Fraud (${Math.round((analysis.hermes.confidence || 0) * 100)}%)`
+                    : `Clean (${Math.round((analysis.hermes?.confidence || 0) * 100)}%)`}
+                </span>
+              </div>
             )}
           </div>
         ) : (

@@ -1,3 +1,5 @@
+import { generateFallbackAudio } from './demo'
+
 export async function getDefaultVoiceId(): Promise<string> {
   const apiKey = process.env.ELEVENLABS_API_KEY
   if (!apiKey) throw new Error('ELEVENLABS_API_KEY is not set')
@@ -13,11 +15,21 @@ export async function getDefaultVoiceId(): Promise<string> {
   return voice.voice_id
 }
 
-export async function synthesizeSpeech(text: string, voiceId?: string): Promise<ArrayBuffer> {
+export async function synthesizeSpeech(text: string, voiceId?: string): Promise<{ audio: ArrayBuffer; contentType: string }> {
   const apiKey = process.env.ELEVENLABS_API_KEY
-  if (!apiKey) throw new Error('ELEVENLABS_API_KEY is not set')
+  if (!apiKey) {
+    return { audio: generateFallbackAudio(text), contentType: 'audio/wav' }
+  }
 
-  const id = voiceId || (await getDefaultVoiceId())
+  let id = voiceId
+  if (!id) {
+    try {
+      id = await getDefaultVoiceId()
+    } catch {
+      return { audio: generateFallbackAudio(text), contentType: 'audio/wav' }
+    }
+  }
+
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}`, {
     method: 'POST',
     headers: {
@@ -32,9 +44,9 @@ export async function synthesizeSpeech(text: string, voiceId?: string): Promise<
   })
 
   if (!res.ok) {
-    const err = await res.text().catch(() => '')
-    throw new Error(`ElevenLabs TTS failed: ${res.status} ${err}`)
+    return { audio: generateFallbackAudio(text), contentType: 'audio/wav' }
   }
 
-  return res.arrayBuffer()
+  const audio = await res.arrayBuffer()
+  return { audio, contentType: 'audio/mpeg' }
 }

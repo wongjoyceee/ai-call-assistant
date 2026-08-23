@@ -24,12 +24,13 @@ export async function POST(request: Request) {
     }
 
     const voiceId = body.voice_id as string | undefined
-    const audio = await synthesizeSpeech(text, voiceId)
+    const { audio, contentType } = await synthesizeSpeech(text, voiceId)
+    const blob = new Blob([audio], { type: contentType })
 
-    return new Response(audio, {
+    return new Response(blob, {
       headers: {
-        'Content-Type': 'audio/mpeg',
-        'Content-Disposition': 'inline; filename="simulation.mp3"',
+        'Content-Type': contentType,
+        'Content-Disposition': 'inline; filename="simulation"',
       },
     })
   } catch (err) {
