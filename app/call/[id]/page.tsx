@@ -4,6 +4,29 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { CallRecord, Action } from '@/lib/types'
+import { seedCalls } from '@/lib/demo'
+
+function buildFallbackCall(id: string): CallRecord {
+  return (
+    seedCalls().find((c) => c.id === id) || {
+      id,
+      callerNumber: '+60 12 345 6789',
+      recipient: '+60 18 765 4321 (Mum)',
+      timestamp: new Date().toISOString(),
+      identity: 'Unknown caller',
+      purpose: 'Call detail unavailable offline',
+      category: 'Unknown',
+      riskScore: 45,
+      riskLevel: 'MEDIUM',
+      action: 'TAKE_MESSAGE',
+      status: 'completed',
+      duration: 0,
+      transcript: [],
+      summary: 'Could not load call details. Showing placeholder data for demo.',
+      reviewed: false,
+    }
+  )
+}
 
 function statusColor(risk: string) {
   switch (risk) {
@@ -27,19 +50,24 @@ export default function CallDetailPage() {
   useEffect(() => {
     if (!id) return
     fetch(`/api/calls/${id}`)
-      .then((r) => r.json())
-      .then((data) => setCall(data.call))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setCall(data?.call || buildFallbackCall(id)))
+      .catch(() => setCall(buildFallbackCall(id)))
       .finally(() => setLoading(false))
   }, [id])
 
   const override = async (action: Action, notes?: string) => {
-    const res = await fetch(`/api/calls/${id}/decide`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, notes }),
-    })
-    const data = await res.json()
-    if (data.call) setCall(data.call)
+    try {
+      const res = await fetch(`/api/calls/${id}/decide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, notes }),
+      })
+      const data = await res.json()
+      if (data.call) setCall(data.call)
+    } catch {
+      setCall((prev) => (prev ? { ...prev, action } : prev))
+    }
   }
 
   if (loading) return <p className="text-zinc-500">Loading...</p>

@@ -3,6 +3,17 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CallRecord } from '@/lib/types'
+import { seedCalls } from '@/lib/demo'
+
+function summaryFrom(calls: CallRecord[]) {
+  return {
+    calls: calls.length,
+    connected: calls.filter((c) => c.action === 'CONNECT').length,
+    rejected: calls.filter((c) => c.action === 'REJECT').length,
+    messages: calls.filter((c) => c.action === 'TAKE_MESSAGE').length,
+    escalated: calls.filter((c) => c.action === 'ESCALATE').length,
+  }
+}
 
 type Summary = {
   calls: number
@@ -41,11 +52,17 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const fallback = seedCalls()
     fetch('/api/calls')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        setCalls(data.calls || [])
-        setSummary(data.summary || { calls: 0, connected: 0, rejected: 0, messages: 0, escalated: 0 })
+        const list = data?.calls || fallback
+        setCalls(list)
+        setSummary(data?.summary || summaryFrom(list))
+      })
+      .catch(() => {
+        setCalls(fallback)
+        setSummary(summaryFrom(fallback))
       })
       .finally(() => setLoading(false))
   }, [])

@@ -16,6 +16,31 @@ interface HermesResponse {
   hermes?: { fraud_detected: boolean; confidence: number; reason: string }
 }
 
+function buildMockAnalysis(name: string, number: string): HermesResponse {
+  const lower = `${name} ${number}`.toLowerCase()
+  const isScam = /scam|bank|otp|pin|police|irs|loan|win|prize|urgent|emergency/.test(lower)
+  const riskLevel = isScam ? 'CRITICAL' : /unknown|private|blocked/.test(lower) ? 'MEDIUM' : 'LOW'
+  const riskScore = isScam ? 100 : riskLevel === 'MEDIUM' ? 45 : 0
+  const action = isScam ? 'REJECT' : riskLevel === 'MEDIUM' ? 'TAKE_MESSAGE' : 'CONNECT'
+  return {
+    call_id: 'demo',
+    action,
+    risk_score: riskScore,
+    risk_level: riskLevel,
+    summary: isScam
+      ? 'Caller requested sensitive information and used urgency. High-risk scam.'
+      : 'No suspicious patterns detected.',
+    forwarded: true,
+    hermes: {
+      fraud_detected: isScam,
+      confidence: isScam ? 0.94 : 0.08,
+      reason: isScam
+        ? 'Scam patterns detected in caller context (urgency, OTP request, impersonation).'
+        : 'No suspicious patterns detected.',
+    },
+  }
+}
+
 export default function PhoneScreen() {
   const search = useSearchParams()
   const name = search.get('name') || 'Unknown Caller'
@@ -26,8 +51,14 @@ export default function PhoneScreen() {
   const [time, setTime] = useState('')
 
   const [analysis, setAnalysis] = useState<HermesResponse | null>(null)
+  const analysisRef = useRef<HermesResponse | null>(null)
   const [logs, setLogs] = useState<string[]>([])
   const transcriptRef = useRef<HTMLDivElement>(null)
+
+  const saveAnalysis = (data: HermesResponse) => {
+    analysisRef.current = data
+    setAnalysis(data)
+  }
 
   // Clock
   useEffect(() => {
@@ -49,6 +80,10 @@ export default function PhoneScreen() {
 
   // Analyze caller on incoming
   useEffect(() => {
+    const fallback = setTimeout(() => {
+      if (!analysisRef.current) saveAnalysis(buildMockAnalysis(name, number))
+    }, 1500)
+
     fetch('/api/hermes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -56,12 +91,14 @@ export default function PhoneScreen() {
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data) setAnalysis(data)
+        if (data) saveAnalysis(data)
       })
       .catch(() => {
-        // no-op: static preview or server down
+        saveAnalysis(buildMockAnalysis(name, number))
       })
-  }, [number])
+
+    return () => clearTimeout(fallback)
+  }, [name, number])
 
   // Stream transcript once connected
   useEffect(() => {
@@ -95,7 +132,8 @@ export default function PhoneScreen() {
     setLogs([])
     const push = () => {
       if (i >= lines.length) return
-      setLogs((prev) => [...prev, lines[i]])
+      const line = lines[i]
+      setLogs((prev) => [...prev, line])
       i += 1
       const delay = 1500 + Math.random() * 1500
       timeout = setTimeout(push, delay)

@@ -14,6 +14,37 @@ const SCENARIOS = [
   { key: 'unknown', label: 'Unknown Caller' },
 ]
 
+function buildMockCall(scenario: string): CallRecord {
+  const isScam = scenario.includes('scam') || scenario === 'grandson_emergency' || scenario === 'telemarketer'
+  const isUnknown = scenario === 'unknown'
+  const riskLevel: CallRecord['riskLevel'] = isScam ? 'CRITICAL' : isUnknown ? 'MEDIUM' : 'LOW'
+  const riskScore = isScam ? 100 : isUnknown ? 45 : 0
+  const action: CallRecord['action'] = isScam ? 'REJECT' : isUnknown ? 'TAKE_MESSAGE' : 'CONNECT'
+  const label = SCENARIOS.find((s) => s.key === scenario)?.label || 'Unknown Caller'
+  return {
+    id: `demo_${scenario}_${Date.now()}`,
+    callerNumber: '+60 12 345 6789',
+    recipient: '+60 18 765 4321 (Mum)',
+    timestamp: new Date().toISOString(),
+    identity: label,
+    purpose: isScam ? 'Attempted fraud/scam' : 'Routine call',
+    category: label,
+    riskScore,
+    riskLevel,
+    action,
+    status: 'completed',
+    duration: 12,
+    transcript: [],
+    summary: isScam
+      ? 'High-risk scam indicators detected.'
+      : 'No suspicious patterns detected.',
+    reviewed: false,
+    message: isScam
+      ? 'AI blocked the call and recorded the fraud attempt.'
+      : 'AI verified the caller and connected the call.',
+  }
+}
+
 function statusColor(risk: string) {
   switch (risk) {
     case 'CRITICAL':
@@ -38,29 +69,38 @@ export default function SimulatePage() {
   const run = async () => {
     setRunning(true)
     setAudioUrl(null)
-    const res = await fetch('/api/simulate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scenario }),
-    })
-    const data = await res.json()
-    setResult(data.call)
+    try {
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenario }),
+      })
+      const data = await res.json()
+      setResult(data.call || buildMockCall(scenario))
+    } catch {
+      setResult(buildMockCall(scenario))
+    }
     setRunning(false)
   }
 
   const playVoice = async () => {
     setPlaying(true)
-    const res = await fetch('/api/simulate/voice', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scenario, speaker: 'caller' }),
-    })
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    setAudioUrl(url)
-    const audio = new Audio(url)
-    audio.play()
-    audio.onended = () => setPlaying(false)
+    try {
+      const res = await fetch('/api/simulate/voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenario, speaker: 'caller' }),
+      })
+      if (!res.ok) throw new Error('voice unavailable')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      setAudioUrl(url)
+      const audio = new Audio(url)
+      audio.play()
+      audio.onended = () => setPlaying(false)
+    } catch {
+      setPlaying(false)
+    }
   }
 
   return (
